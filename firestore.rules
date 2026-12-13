@@ -1,0 +1,234 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.email is string && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() <= 120 &&
+             data.autoSyncEnabled is bool &&
+             (!('webhookUrl' in data) || (data.webhookUrl is string && data.webhookUrl.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRecording(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.localId is int && data.localId >= 0 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.appSource in ['WHATSAPP', 'IMO', 'VOICE_NOTE', 'OTHER'] &&
+             data.durationMs is int && data.durationMs >= 0 && data.durationMs <= 86400000 &&
+             data.languageDetected is string && data.languageDetected.size() <= 100 &&
+             data.summary is string && data.summary.size() <= 2000 &&
+             data.captionStatus in ['RECORDING', 'PROCESSING', 'COMPLETED', 'FAILED'] &&
+             data.audioFormat is string && data.audioFormat.size() <= 40 &&
+             data.audioChunkCount is int && data.audioChunkCount >= 0 && data.audioChunkCount <= 60 &&
+             data.captions is list && data.captions.size() <= 300 &&
+             (data.captions.size() == 0 || data.captions[0] is map) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAudioChunk(data, recordingId) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.recordingId is string && data.recordingId == recordingId &&
+             data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex < 60 &&
+             data.totalChunks is int && data.totalChunks >= 1 && data.totalChunks <= 60 &&
+             data.sampleRate is int && data.sampleRate >= 8000 && data.sampleRate <= 48000 &&
+             data.pcmBase64 is string && data.pcmBase64.size() >= 1 && data.pcmBase64.size() <= 700000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidPhoto(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.localId is int && data.localId >= 0 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.appSource in ['WHATSAPP', 'IMO', 'VOICE_NOTE', 'OTHER'] &&
+             data.caption is string && data.caption.size() <= 1000 &&
+             data.mimeType is string && data.mimeType.size() <= 40 &&
+             data.width is int && data.width >= 0 && data.width <= 10000 &&
+             data.height is int && data.height >= 0 && data.height <= 10000 &&
+             data.imageBase64 is string && data.imageBase64.size() >= 1 && data.imageBase64.size() <= 700000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLiveSession(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.sessionId is string && data.sessionId.size() >= 1 && data.sessionId.size() <= 128 &&
+             data.appSource in ['WHATSAPP', 'IMO', 'VOICE_NOTE', 'OTHER'] &&
+             data.active is bool &&
+             data.elapsedMs is int && data.elapsedMs >= 0 && data.elapsedMs <= 86400000 &&
+             data.chunkSeq is int && data.chunkSeq >= 0 && data.chunkSeq <= 100000 &&
+             data.sampleRate is int && data.sampleRate >= 8000 && data.sampleRate <= 48000 &&
+             data.latestPcmBase64 is string && data.latestPcmBase64.size() <= 350000 &&
+             data.latestCaption is string && data.latestCaption.size() <= 1000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'autoSyncEnabled', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'webhookUrl', 'autoSyncEnabled', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'webhookUrl', 'autoSyncEnabled', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /recordings/{recordingId} {
+        allow get: if isOwner(userId) && isValidId(recordingId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(recordingId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'title', 'appSource', 'durationMs',
+                           'languageDetected', 'summary', 'captionStatus',
+                           'audioFormat', 'audioChunkCount', 'captions',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'title', 'appSource', 'durationMs',
+                           'languageDetected', 'summary', 'captionStatus',
+                           'audioFormat', 'audioChunkCount', 'captions',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidRecording(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(recordingId) &&
+                         isValidRecording(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'languageDetected', 'summary', 'captionStatus',
+                           'audioChunkCount', 'captions', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(recordingId);
+
+        match /audioChunks/{chunkId} {
+          allow get: if isOwner(userId) && isValidId(recordingId) && isValidId(chunkId);
+          allow list: if isOwner(userId) && isValidId(recordingId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(recordingId) &&
+                           isValidId(chunkId) &&
+                           incoming().keys().hasAll([
+                             'userId', 'recordingId', 'chunkIndex', 'totalChunks',
+                             'sampleRate', 'pcmBase64', 'createdAt'
+                           ]) &&
+                           incoming().keys().hasOnly([
+                             'userId', 'recordingId', 'chunkIndex', 'totalChunks',
+                             'sampleRate', 'pcmBase64', 'createdAt'
+                           ]) &&
+                           isValidAudioChunk(incoming(), recordingId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/recordings/$(recordingId));
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(recordingId) && isValidId(chunkId);
+        }
+      }
+
+      match /photos/{photoId} {
+        allow get: if isOwner(userId) && isValidId(photoId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(photoId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'localId', 'title', 'appSource', 'caption',
+                           'mimeType', 'width', 'height', 'imageBase64',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'localId', 'title', 'appSource', 'caption',
+                           'mimeType', 'width', 'height', 'imageBase64',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidPhoto(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(photoId) &&
+                         isValidPhoto(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localId == existing().localId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'caption', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(photoId);
+      }
+
+      match /liveSessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'sessionId', 'appSource', 'active', 'elapsedMs',
+                           'chunkSeq', 'sampleRate', 'latestPcmBase64', 'latestCaption',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'sessionId', 'appSource', 'active', 'elapsedMs',
+                           'chunkSeq', 'sampleRate', 'latestPcmBase64', 'latestCaption',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidLiveSession(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         isValidLiveSession(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'sessionId', 'appSource', 'active', 'elapsedMs',
+                           'chunkSeq', 'sampleRate', 'latestPcmBase64', 'latestCaption',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+    }
+  }
+}

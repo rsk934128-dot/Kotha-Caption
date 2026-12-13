@@ -1,0 +1,6 @@
+{
+  "name": "Kotha Caption",
+  "description": "Record and caption WhatsApp and imo voice/video calls with Bengali & English AI transcription",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

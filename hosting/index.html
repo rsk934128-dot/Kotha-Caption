@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kotha Caption — Web Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #111a2e;
+      --surface-2: #17233c;
+      --border: rgba(148, 163, 184, 0.22);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #14b8a6;
+      --primary-dark: #0d9488;
+      --live: #ef4444;
+      --amber: #f59e0b;
+      --whatsapp: #22c55e;
+      --imo: #3b82f6;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, rgba(20, 184, 166, 0.14), transparent 45%), var(--bg);
+      color: var(--text);
+      font-family: "Hind Siliguri", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), #0284c7);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 20px;
+      color: #fff;
+    }
+
+    h1 { margin: 0; font-size: 20px; font-weight: 700; }
+    .subtitle { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-primary { background: var(--primary); color: #042f2e; }
+    .btn-primary:hover { background: #2dd4bf; }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-live { background: var(--live); color: #fff; }
+    .btn-danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+
+    .live-card {
+      border-color: rgba(148, 163, 184, 0.25);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .live-card.active {
+      background: linear-gradient(180deg, rgba(239, 68, 68, 0.13), var(--surface));
+      border-color: rgba(239, 68, 68, 0.65);
+    }
+
+    .row-between {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    .pill-live { background: var(--live); color: #fff; }
+    .pill-idle { background: rgba(20, 184, 166, 0.16); color: #5eead4; }
+    .pill-wa { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .pill-imo { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+    .pill-other { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #fff;
+      animation: pulse 1.2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+
+    .timer {
+      font-family: "Plus Jakarta Sans", monospace;
+      font-size: 22px;
+      font-weight: 700;
+      color: #fda4af;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      flex: 1;
+      justify-content: center;
+      padding: 12px;
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .tab-btn.active {
+      background: rgba(20, 184, 166, 0.16);
+      color: #5eead4;
+      border-color: var(--primary);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    .caption-box {
+      margin-top: 12px;
+      padding: 12px;
+      background: var(--surface-2);
+      border-radius: 12px;
+      max-height: 240px;
+      overflow-y: auto;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+    .caption-line {
+      padding: 6px 0;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.18);
+    }
+    .caption-line:last-child { border-bottom: 0; }
+    .speaker { color: #5eead4; font-weight: 700; margin-right: 6px; }
+    .ts { color: var(--muted); font-size: 11px; margin-right: 6px; }
+
+    audio {
+      width: 100%;
+      margin-top: 12px;
+      height: 40px;
+    }
+
+    .photo-thumb {
+      width: 100%;
+      height: 200px;
+      object-fit: cover;
+      border-radius: 12px;
+      background: #0f172a;
+      cursor: pointer;
+    }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.92);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      padding: 20px;
+      z-index: 50;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 92vw;
+      max-height: 80vh;
+      border-radius: 12px;
+      object-fit: contain;
+    }
+
+    .auth-hero {
+      text-align: center;
+      padding: 40px 24px;
+    }
+    .auth-hero h2 { margin: 0 0 10px; font-size: 24px; }
+    .auth-hero p { max-width: 560px; margin: 0 auto 24px; color: var(--muted); line-height: 1.6; }
+
+    .status-note {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo-badge">ক</div>
+        <div>
+          <h1>Kotha Caption — Web Portal</h1>
+          <p class="subtitle">WhatsApp ও imo লাইভ কল, রেকর্ডিং ক্যাপশন ও পিকচার ড্যাশবোর্ড</p>
+        </div>
+      </div>
+
+      <div id="userControls" class="row-between">
+        <span id="userBadge" class="status-note hidden"></span>
+        <button id="signInBtn" class="btn-primary">Google দিয়ে সাইন-ইন করুন</button>
+        <button id="signOutBtn" class="btn-secondary hidden">সাইন-আউট</button>
+      </div>
+    </header>
+
+    <section id="signedOutView" class="card auth-hero">
+      <h2>একটি Google অ্যাকাউন্টেই সব কল ও পিকচার দেখুন এবং শুনুন</h2>
+      <p>
+        আপনার Android অ্যাপে যে Google অ্যাকাউন্ট দিয়ে সাইন-ইন করা আছে, সেই একই অ্যাকাউন্ট দিয়ে এখানে সাইন-ইন করলে
+        WhatsApp ও imo-এর সরাসরি লাইভ কল, পূর্বের কল রেকর্ডিং, বাংলা/ইংরেজি ক্যাপশন এবং শেয়ার করা পিকচার সাথে সাথে দেখতে ও শুনতে পারবেন।
+      </p>
+      <button id="heroSignInBtn" class="btn-primary">Google অ্যাকাউন্টে প্রবেশ করুন</button>
+      <p id="authError" class="status-note" style="color: #fca5a5;"></p>
+    </section>
+
+    <main id="dashboardView" class="hidden">
+      <!-- Live Call Stream Card -->
+      <section id="liveCard" class="card live-card">
+        <div class="row-between">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span id="livePill" class="pill pill-idle">LIVE MONITOR</span>
+            <span id="liveSourceBadge" class="pill pill-other hidden"></span>
+          </div>
+          <div id="liveTimer" class="timer hidden">00:00</div>
+        </div>
+        <p id="liveCaptionText" class="status-note" style="margin-top:12px; color:var(--text);">
+          WhatsApp বা imo-তে কল শুরু হলেই এখানে সরাসরি সময়, লাইভ ক্যাপশন ও শোনার বাটন চালু হবে।
+        </p>
+        <div id="liveActions" class="hidden" style="margin-top:12px;">
+          <button id="liveListenBtn" class="btn-primary">সরাসরি লাইভ শুনুন</button>
+        </div>
+      </section>
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <button id="tabRecordings" class="tab-btn active">কল রেকর্ডিং (<span id="recCount">0</span>)</button>
+        <button id="tabPhotos" class="tab-btn">পিকচার গ্যালারি (<span id="photoCount">0</span>)</button>
+        <button id="tabWebhook" class="tab-btn hidden">Webhook লোকাল ফিড (<span id="webhookCount">0</span>)</button>
+      </div>
+
+      <!-- Recordings List -->
+      <section id="recordingsSection" class="grid"></section>
+
+      <!-- Photos List -->
+      <section id="photosSection" class="grid hidden"></section>
+
+      <!-- Optional Node Server Webhook Feed (shown only when hosted via server.mjs) -->
+      <section id="webhookSection" class="grid hidden"></section>
+    </main>
+  </div>
+
+  <div id="lightbox" class="lightbox" onclick="closeLightbox()">
+    <img id="lightboxImg" src="" alt="Preview" />
+    <p id="lightboxCaption" style="color:#e2e8f0; margin-top:12px; max-width:720px; text-align:center;"></p>
+    <button class="btn-secondary" style="margin-top:8px;">বন্ধ করুন</button>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      query,
+      orderBy,
+      getDocs,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDqNYsHUJf6muof3Cv8gRLpJxYj_efrI5w",
+      authDomain: "rubel-bank-4e09d.firebaseapp.com",
+      projectId: "rubel-bank-4e09d",
+      storageBucket: "rubel-bank-4e09d.firebasestorage.app",
+      messagingSenderId: "561866341388",
+      appId: "1:561866341388:android:b873d2685470664ea6c229"
+    };
+    const DATABASE_ID = "ai-studio-android-kothacap-12658fbe-f2ea-422a-a81a-f2eed6410d2d";
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app, DATABASE_ID);
+    const provider = new GoogleAuthProvider();
+
+    const $ = (id) => document.getElementById(id);
+    const signedOutView = $("signedOutView");
+    const dashboardView = $("dashboardView");
+    const userBadge = $("userBadge");
+    const signInBtn = $("signInBtn");
+    const heroSignInBtn = $("heroSignInBtn");
+    const signOutBtn = $("signOutBtn");
+    const authError = $("authError");
+
+    const liveCard = $("liveCard");
+    const livePill = $("livePill");
+    const liveSourceBadge = $("liveSourceBadge");
+    const liveTimer = $("liveTimer");
+    const liveCaptionText = $("liveCaptionText");
+    const liveActions = $("liveActions");
+    const liveListenBtn = $("liveListenBtn");
+
+    const recordingsSection = $("recordingsSection");
+    const photosSection = $("photosSection");
+    const webhookSection = $("webhookSection");
+
+    let unsubRecordings = null;
+    let unsubPhotos = null;
+    let unsubLive = null;
+
+    // Live Web Audio PCM16 streamer
+    let audioCtx = null;
+    let nextPlayTime = 0;
+    let isListeningLive = false;
+    let lastPlayedSession = "";
+    let lastPlayedSeq = -1;
+    let liveElapsedMs = 0;
+    let liveActive = false;
+    let liveTimerInterval = null;
+
+    function formatMs(ms) {
+      const totalSec = Math.max(0, Math.floor((ms || 0) / 1000));
+      const m = String(Math.floor(totalSec / 60)).padStart(2, "0");
+      const s = String(totalSec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function escapeHtml(text) {
+      return String(text || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function sourcePillClass(src) {
+      if (src === "WHATSAPP") return "pill-wa";
+      if (src === "IMO") return "pill-imo";
+      return "pill-other";
+    }
+
+    function base64ToUint8Array(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+
+    function enqueueLivePcm(b64, sampleRate = 8000) {
+      if (!b64 || !isListeningLive) return;
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate });
+        nextPlayTime = audioCtx.currentTime + 0.05;
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const bytes = base64ToUint8Array(b64);
+      const samples = Math.floor(bytes.length / 2);
+      if (samples === 0) return;
+
+      const view = new DataView(bytes.buffer);
+      const buffer = audioCtx.createBuffer(1, samples, sampleRate);
+      const channel = buffer.getChannelData(0);
+      for (let i = 0; i < samples; i++) {
+        channel[i] = view.getInt16(i * 2, true) / 32768.0;
+      }
+
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audioCtx.destination);
+      const startAt = Math.max(audioCtx.currentTime + 0.02, nextPlayTime);
+      source.start(startAt);
+      nextPlayTime = startAt + buffer.duration;
+    }
+
+    liveListenBtn.addEventListener("click", () => {
+      isListeningLive = !isListeningLive;
+      if (isListeningLive) {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 8000 });
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        nextPlayTime = audioCtx.currentTime + 0.05;
+        liveListenBtn.textContent = "লাইভ শোনা বন্ধ করুন";
+        liveListenBtn.className = "btn-live";
+      } else {
+        liveListenBtn.textContent = "সরাসরি লাইভ শুনুন";
+        liveListenBtn.className = "btn-primary";
+      }
+    });
+
+    function buildWavBlob(pcmArrays, sampleRate) {
+      let totalLen = 0;
+      pcmArrays.forEach((a) => totalLen += a.length);
+      const buffer = new ArrayBuffer(44 + totalLen);
+      const view = new DataView(buffer);
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + totalLen, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, totalLen, true);
+
+      const out = new Uint8Array(buffer, 44);
+      let offset = 0;
+      pcmArrays.forEach((arr) => {
+        out.set(arr, offset);
+        offset += arr.length;
+      });
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    function toSrt(captions) {
+      const fmt = (ms) => {
+        const s = Math.floor(ms / 1000);
+        const h = String(Math.floor(s / 3600)).padStart(2, "0");
+        const m = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+        const sec = String(s % 60).padStart(2, "0");
+        const rem = String(ms % 1000).padStart(3, "0");
+        return `${h}:${m}:${sec},${rem}`;
+      };
+      return (captions || []).map((c, idx) =>
+        `${idx + 1}\n${fmt(c.startMs || 0)} --> ${fmt(c.endMs || 0)}\n[${c.speaker || "Speaker"}]: ${c.text || ""}${c.translatedText ? "\n" + c.translatedText : ""}\n`
+      ).join("\n");
+    }
+
+    function loadRecordingAudio(uid, recId, btnEl, containerId) {
+      btnEl.disabled = true;
+      btnEl.textContent = "অডিও লোড হচ্ছে…";
+      (async () => {
+        try {
+          const q = query(
+            collection(db, "users", uid, "recordings", recId, "audioChunks"),
+            orderBy("chunkIndex", "asc")
+          );
+          const snap = await getDocs(q);
+          if (snap.empty) {
+            btnEl.textContent = "অডিও পাওয়া যায়নি";
+            return;
+          }
+          let sampleRate = 8000;
+          const pcmParts = [];
+          snap.forEach((docSnap) => {
+            const d = docSnap.data();
+            if (d.sampleRate) sampleRate = Number(d.sampleRate);
+            if (d.pcmBase64) pcmParts.push(base64ToUint8Array(d.pcmBase64));
+          });
+          const wavBlob = buildWavBlob(pcmParts, sampleRate);
+          const url = URL.createObjectURL(wavBlob);
+          const slot = document.getElementById(containerId);
+          slot.innerHTML = "";
+          const audioEl = document.createElement("audio");
+          audioEl.controls = true;
+          audioEl.autoplay = true;
+          audioEl.src = url;
+          const dlWrap = document.createElement("div");
+          dlWrap.style.marginTop = "8px";
+          const dlLink = document.createElement("a");
+          dlLink.href = url;
+          dlLink.download = `${recId}.wav`;
+          dlLink.style.color = "#5eead4";
+          dlLink.style.fontSize = "13px";
+          dlLink.textContent = "WAV অডিও ডাউনলোড";
+          dlWrap.appendChild(dlLink);
+          slot.appendChild(audioEl);
+          slot.appendChild(dlWrap);
+          btnEl.classList.add("hidden");
+        } catch (err) {
+          console.error(err);
+          btnEl.disabled = false;
+          btnEl.textContent = "আবার চেষ্টা করুন";
+        }
+      })();
+    }
+
+    function downloadSrt(title, encodedCaptions) {
+      const captions = JSON.parse(decodeURIComponent(encodedCaptions));
+      const blob = new Blob([toSrt(captions)], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(title || "captions").replace(/[^a-zA-Z0-9_-]/g, "_")}.srt`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function openLightbox(src, caption) {
+      $("lightboxImg").src = src;
+      $("lightboxCaption").textContent = caption || "";
+      $("lightbox").classList.add("open");
+    }
+    window.closeLightbox = () => $("lightbox").classList.remove("open");
+
+    recordingsSection.addEventListener("click", (e) => {
+      const playBtn = e.target.closest("[data-action='play-rec']");
+      if (playBtn) {
+        loadRecordingAudio(playBtn.dataset.uid, playBtn.dataset.recid, playBtn, playBtn.dataset.slot);
+        return;
+      }
+      const srtBtn = e.target.closest("[data-action='dl-srt']");
+      if (srtBtn) {
+        downloadSrt(srtBtn.dataset.title, srtBtn.dataset.captions);
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      const img = e.target.closest("[data-lightbox-src]");
+      if (img) {
+        openLightbox(img.dataset.lightboxSrc, img.dataset.lightboxCaption || "");
+      }
+    });
+
+    async function doSignIn() {
+      authError.textContent = "";
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (e) {
+        authError.textContent = e.message || "Google সাইন-ইন সম্পন্ন হয়নি।";
+      }
+    }
+    signInBtn.addEventListener("click", doSignIn);
+    heroSignInBtn.addEventListener("click", doSignIn);
+    signOutBtn.addEventListener("click", () => signOut(auth));
+
+    function setTab(tab) {
+      $("tabRecordings").classList.toggle("active", tab === "rec");
+      $("tabPhotos").classList.toggle("active", tab === "photo");
+      $("tabWebhook").classList.toggle("active", tab === "webhook");
+      recordingsSection.classList.toggle("hidden", tab !== "rec");
+      photosSection.classList.toggle("hidden", tab !== "photo");
+      webhookSection.classList.toggle("hidden", tab !== "webhook");
+    }
+    $("tabRecordings").addEventListener("click", () => setTab("rec"));
+    $("tabPhotos").addEventListener("click", () => setTab("photo"));
+    $("tabWebhook").addEventListener("click", () => setTab("webhook"));
+
+    function startLiveTicker() {
+      clearInterval(liveTimerInterval);
+      if (!liveActive) return;
+      liveTimerInterval = setInterval(() => {
+        liveElapsedMs += 1000;
+        liveTimer.textContent = formatMs(liveElapsedMs);
+      }, 1000);
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      if (unsubRecordings) unsubRecordings();
+      if (unsubPhotos) unsubPhotos();
+      if (unsubLive) unsubLive();
+      clearInterval(liveTimerInterval);
+
+      if (!user) {
+        signedOutView.classList.remove("hidden");
+        dashboardView.classList.add("hidden");
+        signInBtn.classList.remove("hidden");
+        signOutBtn.classList.add("hidden");
+        userBadge.classList.add("hidden");
+        return;
+      }
+
+      signedOutView.classList.add("hidden");
+      dashboardView.classList.remove("hidden");
+      signInBtn.classList.add("hidden");
+      signOutBtn.classList.remove("hidden");
+      userBadge.classList.remove("hidden");
+      userBadge.textContent = user.email || user.displayName || "Signed In";
+
+      // 1. Live Session Subscription
+      unsubLive = onSnapshot(doc(db, "users", user.uid, "liveSessions", "active"), (snap) => {
+        const d = snap.exists() ? snap.data() : null;
+        liveActive = Boolean(d && d.active);
+        liveCard.classList.toggle("active", liveActive);
+
+        if (liveActive && d) {
+          livePill.className = "pill pill-live";
+          livePill.innerHTML = `<span class="dot"></span>LIVE NOW`;
+          liveSourceBadge.className = `pill ${sourcePillClass(d.appSource)}`;
+          liveSourceBadge.textContent = d.appSource || "CALL";
+          liveSourceBadge.classList.remove("hidden");
+          liveElapsedMs = Number(d.elapsedMs || 0);
+          liveTimer.textContent = formatMs(liveElapsedMs);
+          liveTimer.classList.remove("hidden");
+          liveCaptionText.textContent = d.latestCaption || "সরাসরি কল অডিও স্ট্রিম হচ্ছে…";
+          liveActions.classList.remove("hidden");
+          startLiveTicker();
+
+          const seq = Number(d.chunkSeq || 0);
+          if (d.sessionId !== lastPlayedSession || seq > lastPlayedSeq) {
+            lastPlayedSession = d.sessionId || "";
+            lastPlayedSeq = seq;
+            enqueueLivePcm(d.latestPcmBase64, Number(d.sampleRate || 8000));
+          }
+        } else {
+          clearInterval(liveTimerInterval);
+          livePill.className = "pill pill-idle";
+          livePill.textContent = "LIVE MONITOR";
+          liveSourceBadge.classList.add("hidden");
+          liveTimer.classList.add("hidden");
+          liveActions.classList.add("hidden");
+          liveCaptionText.textContent = "WhatsApp বা imo-তে কল শুরু হলেই এখানে সরাসরি সময়, লাইভ ক্যাপশন ও শোনার বাটন চালু হবে।";
+        }
+      });
+
+      // 2. Call Recordings Subscription
+      unsubRecordings = onSnapshot(
+        query(collection(db, "users", user.uid, "recordings"), orderBy("createdAt", "desc")),
+        (snap) => {
+          $("recCount").textContent = String(snap.size);
+          if (snap.empty) {
+            recordingsSection.innerHTML = `<div class="card">এখনও কোনো কল রেকর্ডিং সিঙ্ক হয়নি।</div>`;
+            return;
+          }
+          recordingsSection.innerHTML = snap.docs.map((docSnap, idx) => {
+            const d = docSnap.data();
+            const recId = docSnap.id;
+            const dateStr = d.createdAt?.toDate ? d.createdAt.toDate().toLocaleString() : "";
+            const captionsHtml = (d.captions || []).map((c) => `
+              <div class="caption-line">
+                <span class="ts">${formatMs(c.startMs)}</span>
+                <span class="speaker">${escapeHtml(c.speaker || "Speaker")}:</span>
+                <span>${escapeHtml(c.text)}</span>
+                ${c.translatedText ? `<div style="color:#cbd5e1; margin-top:2px;">${escapeHtml(c.translatedText)}</div>` : ""}
+              </div>
+            `).join("") || `<div class="status-note">ক্যাপশন নেই</div>`;
+            const encodedCaps = encodeURIComponent(JSON.stringify(d.captions || []));
+            const slotId = `audio_slot_${idx}`;
+            return `
+              <article class="card">
+                <div class="row-between">
+                  <span class="pill ${sourcePillClass(d.appSource)}">${escapeHtml(d.appSource || "CALL")}</span>
+                  <span class="status-note">${formatMs(d.durationMs)} • ${escapeHtml(dateStr)}</span>
+                </div>
+                <h3 style="margin:10px 0 4px; font-size:17px;">${escapeHtml(d.title || "Call Recording")}</h3>
+                ${d.summary ? `<p class="status-note" style="margin:0 0 8px;">${escapeHtml(d.summary)}</p>` : ""}
+                <div class="caption-box">${captionsHtml}</div>
+                <div id="${slotId}"></div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+                  ${Number(d.audioChunkCount || 0) > 0
+                    ? `<button class="btn-primary" data-action="play-rec" data-uid="${escapeHtml(user.uid)}" data-recid="${escapeHtml(recId)}" data-slot="${slotId}">শুনুন (অডিও লোড)</button>`
+                    : ""}
+                  <button class="btn-secondary" data-action="dl-srt" data-title="${escapeHtml(d.title)}" data-captions="${escapeHtml(encodedCaps)}">SRT ডাউনলোড</button>
+                </div>
+              </article>
+            `;
+          }).join("");
+        }
+      );
+
+      // 3. Shared Photos Subscription
+      unsubPhotos = onSnapshot(
+        query(collection(db, "users", user.uid, "photos"), orderBy("createdAt", "desc")),
+        (snap) => {
+          $("photoCount").textContent = String(snap.size);
+          if (snap.empty) {
+            photosSection.innerHTML = `<div class="card">এখনও কোনো পিকচার পাঠানো হয়নি।</div>`;
+            return;
+          }
+          photosSection.innerHTML = snap.docs.map((docSnap) => {
+            const d = docSnap.data();
+            const mime = d.mimeType || "image/jpeg";
+            const src = d.imageBase64 ? `data:${mime};base64,${d.imageBase64}` : "";
+            const dateStr = d.createdAt?.toDate ? d.createdAt.toDate().toLocaleString() : "";
+            return `
+              <article class="card">
+                ${src ? `<img class="photo-thumb" src="${src}" alt="${escapeHtml(d.title)}" data-lightbox-src="${src}" data-lightbox-caption="${escapeHtml(d.caption || d.title)}" />` : ""}
+                <div class="row-between" style="margin-top:10px;">
+                  <span class="pill ${sourcePillClass(d.appSource)}">${escapeHtml(d.appSource || "IMAGE")}</span>
+                  <span class="status-note">${escapeHtml(dateStr)}</span>
+                </div>
+                <h3 style="margin:8px 0 4px; font-size:16px;">${escapeHtml(d.title || "Shared Picture")}</h3>
+                ${d.caption ? `<p class="status-note" style="margin:0;">${escapeHtml(d.caption)}</p>` : ""}
+              </article>
+            `;
+          }).join("");
+        }
+      );
+    });
+
+    // Optional detection when served via hosting/server.mjs webhook host
+    fetch("/api/webhook-feed").then((r) => r.ok ? r.json() : null).then((data) => {
+      if (!data || !Array.isArray(data.items)) return;
+      $("tabWebhook").classList.remove("hidden");
+      $("webhookCount").textContent = String(data.items.length);
+      webhookSection.innerHTML = data.items.map((item) => `
+        <article class="card">
+          <div class="row-between">
+            <span class="pill ${sourcePillClass(item.appSource)}">${escapeHtml(item.type || item.appSource || "WEBHOOK")}</span>
+            <span class="status-note">${escapeHtml(item.receivedAt || "")}</span>
+          </div>
+          <h3 style="margin:8px 0 4px; font-size:16px;">${escapeHtml(item.title || item.recordingId || item.photoId || "Item")}</h3>
+          ${item.imageUrl ? `<img class="photo-thumb" src="${escapeHtml(item.imageUrl)}" data-lightbox-src="${escapeHtml(item.imageUrl)}" data-lightbox-caption="${escapeHtml(item.caption || "")}" />` : ""}
+          ${item.audioUrl ? `<audio controls src="${escapeHtml(item.audioUrl)}"></audio>` : ""}
+        </article>
+      `).join("") || `<div class="card">Webhook ফিড খালি আছে।</div>`;
+    }).catch(() => {});
+  </script>
+</body>
+</html>

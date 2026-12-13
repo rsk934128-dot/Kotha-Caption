@@ -1,0 +1,277 @@
+{
+  "entities": {
+    "UserAccountProfile": {
+      "title": "UserAccountProfile",
+      "description": "User account profile and website webhook sync configuration",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID"
+        },
+        "email": {
+          "type": "string",
+          "description": "User email from Google Sign-In"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name"
+        },
+        "webhookUrl": {
+          "type": "string",
+          "description": "Optional custom HTTPS website endpoint for automatic JSON+audio webhook push"
+        },
+        "autoSyncEnabled": {
+          "type": "boolean",
+          "description": "Whether recordings automatically upload to cloud and website when online"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "email", "displayName", "autoSyncEnabled", "createdAt", "updatedAt"]
+    },
+    "CloudRecording": {
+      "title": "CloudRecording",
+      "description": "Synced WhatsApp or imo call recording metadata, summary, and timestamped captions",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "localId": {
+          "type": "integer",
+          "description": "Local Room primary key ID"
+        },
+        "title": {
+          "type": "string",
+          "description": "Conversation title"
+        },
+        "appSource": {
+          "type": "string",
+          "enum": ["WHATSAPP", "IMO", "VOICE_NOTE", "OTHER"],
+          "description": "Source call or audio application"
+        },
+        "durationMs": {
+          "type": "integer",
+          "description": "Recording duration in milliseconds"
+        },
+        "languageDetected": {
+          "type": "string",
+          "description": "Detected conversation language(s)"
+        },
+        "summary": {
+          "type": "string",
+          "description": "AI-generated conversation summary"
+        },
+        "captionStatus": {
+          "type": "string",
+          "enum": ["RECORDING", "PROCESSING", "COMPLETED", "FAILED"],
+          "description": "Caption generation status"
+        },
+        "audioFormat": {
+          "type": "string",
+          "description": "Audio encoding MIME type (audio/wav)"
+        },
+        "audioChunkCount": {
+          "type": "integer",
+          "description": "Number of playable audio chunk documents stored in audioChunks subcollection"
+        },
+        "captions": {
+          "type": "array",
+          "description": "Bounded list of timestamped speaker caption objects"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "localId",
+        "title",
+        "appSource",
+        "durationMs",
+        "languageDetected",
+        "summary",
+        "captionStatus",
+        "audioFormat",
+        "audioChunkCount",
+        "captions",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudAudioChunk": {
+      "title": "CloudAudioChunk",
+      "description": "Playable 8kHz mono PCM audio slice encoded as base64 for cross-device and web playback",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "recordingId": {
+          "type": "string",
+          "description": "Parent CloudRecording document ID"
+        },
+        "chunkIndex": {
+          "type": "integer",
+          "description": "Zero-based sequential chunk index"
+        },
+        "totalChunks": {
+          "type": "integer",
+          "description": "Total number of audio chunks for this recording"
+        },
+        "sampleRate": {
+          "type": "integer",
+          "description": "PCM sample rate in Hz (e.g., 8000)"
+        },
+        "pcmBase64": {
+          "type": "string",
+          "description": "Base64-encoded 16-bit mono PCM audio slice"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "recordingId",
+        "chunkIndex",
+        "totalChunks",
+        "sampleRate",
+        "pcmBase64",
+        "createdAt"
+      ]
+    },
+    "CloudPhoto": {
+      "title": "CloudPhoto",
+      "description": "Synced picture shared from the app or external apps for cloud and website viewing",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID"
+        },
+        "localId": {
+          "type": "integer",
+          "description": "Local Room primary key ID"
+        },
+        "title": {
+          "type": "string",
+          "description": "Photo title or filename"
+        },
+        "appSource": {
+          "type": "string",
+          "enum": ["WHATSAPP", "IMO", "VOICE_NOTE", "OTHER"],
+          "description": "Source application or gallery"
+        },
+        "caption": {
+          "type": "string",
+          "description": "Optional note or caption attached to the picture"
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "Image MIME type (image/jpeg)"
+        },
+        "width": {
+          "type": "integer",
+          "description": "Image width in pixels"
+        },
+        "height": {
+          "type": "integer",
+          "description": "Image height in pixels"
+        },
+        "imageBase64": {
+          "type": "string",
+          "description": "Compressed base64-encoded image for cloud and website viewing"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "localId",
+        "title",
+        "appSource",
+        "caption",
+        "mimeType",
+        "width",
+        "height",
+        "imageBase64",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudLiveSession": {
+      "title": "CloudLiveSession",
+      "description": "Real-time live call audio stream and caption status while a WhatsApp or imo call is active",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase UID" },
+        "sessionId": { "type": "string", "description": "Unique identifier for the current live call session" },
+        "appSource": { "type": "string", "enum": ["WHATSAPP", "IMO", "VOICE_NOTE", "OTHER"] },
+        "active": { "type": "boolean", "description": "True while the call is live right now" },
+        "elapsedMs": { "type": "integer", "description": "Live elapsed duration in milliseconds" },
+        "chunkSeq": { "type": "integer", "description": "Monotonic live audio chunk sequence number" },
+        "sampleRate": { "type": "integer", "description": "PCM sample rate in Hz (8000)" },
+        "latestPcmBase64": { "type": "string", "description": "Latest 8kHz mono PCM audio slice encoded as base64" },
+        "latestCaption": { "type": "string", "description": "Most recent live caption line" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "sessionId", "appSource", "active", "elapsedMs",
+        "chunkSeq", "sampleRate", "latestPcmBase64", "latestCaption",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccountProfile" },
+      "description": "Per-user account settings and website webhook preferences"
+    },
+    "/users/{userId}/recordings/{recordingId}": {
+      "schema": { "$ref": "#/entities/CloudRecording" },
+      "description": "User's synced WhatsApp and imo call recordings with captions"
+    },
+    "/users/{userId}/recordings/{recordingId}/audioChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/CloudAudioChunk" },
+      "description": "Playable audio chunks belonging to a synced call recording"
+    },
+    "/users/{userId}/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/CloudPhoto" },
+      "description": "User's synced pictures for cross-device and website viewing"
+    },
+    "/users/{userId}/liveSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/CloudLiveSession" },
+      "description": "Real-time live audio stream and captions for active calls"
+    }
+  }
+}
