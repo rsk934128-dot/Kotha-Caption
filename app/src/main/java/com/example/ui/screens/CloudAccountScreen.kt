@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -528,10 +529,14 @@ private fun LiveCallMonitorCard(
     }
 }
 
+@SuppressLint("DiscouragedApi")
 @Composable
 private fun HostedWebPortalCard() {
     val context = LocalContext.current
-    val projectId = remember(context) { context.getString(R.string.project_id) }
+    val projectId = remember(context) {
+        val resId = context.resources.getIdentifier("project_id", "string", context.packageName)
+        if (resId != 0) context.getString(resId) else "rubel-bank-4e09d"
+    }
     val hostedUrl = remember(projectId) { "https://$projectId.web.app" }
 
     Card(
