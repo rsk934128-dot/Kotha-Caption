@@ -40,16 +40,22 @@ class AlwaysOnGuardService : Service() {
                 return START_NOT_STICKY
             }
             else -> {
-                val notification = buildGuardNotification()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    startForeground(
-                        GUARD_NOTIFICATION_ID,
-                        notification,
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-                    )
-                } else {
-                    startForeground(GUARD_NOTIFICATION_ID, notification)
-                }
+                val startedOk = runCatching {
+                    val notification = buildGuardNotification()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        startForeground(
+                            GUARD_NOTIFICATION_ID,
+                            notification,
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                        )
+                    } else {
+                        startForeground(GUARD_NOTIFICATION_ID, notification)
+                    }
+                }.onFailure { err ->
+                    Log.e(TAG, "Unable to enter foreground guard safely: ${err.message}", err)
+                    stopSelf()
+                }.isSuccess
+                if (!startedOk) return START_NOT_STICKY
                 requestCallListenerRebind(this)
                 CloudSyncWorker.ensurePeriodicSync(this)
             }
@@ -114,7 +120,7 @@ class AlwaysOnGuardService : Service() {
         }
 
         return NotificationCompat.Builder(this, getString(R.string.always_on_channel_id))
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_kotha)
             .setContentTitle("Kotha Caption • 24/7 Active")
             .setContentText(statusLine)
             .setOngoing(true)

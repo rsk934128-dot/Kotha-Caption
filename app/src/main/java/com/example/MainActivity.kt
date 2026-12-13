@@ -10,11 +10,17 @@ import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,8 +29,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -43,6 +52,7 @@ import com.example.ui.screens.signOutAccount
 import com.example.ui.theme.KothaCaptionTheme
 import com.example.viewmodel.KothaViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
@@ -58,22 +68,18 @@ class MainActivity : ComponentActivity() {
 
         // STEP 1: Configure App Check with launch intent before any UI or Firebase operations
         configureAppCheck(this, intent)
-        extractSharedPhotos(intent)
+        runCatching { extractSharedPhotos(intent) }
 
         enableEdgeToEdge()
 
         setContent {
-            val auth = remember { Firebase.auth }
-            var currentUser by remember { mutableStateOf<FirebaseUser?>(auth.currentUser) }
-
-            DisposableEffect(auth) {
-                val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-                    currentUser = firebaseAuth.currentUser
-                }
-                auth.addAuthStateListener(listener)
-                onDispose {
-                    auth.removeAuthStateListener(listener)
-                }
+            val firebaseReady = remember {
+                runCatching {
+                    if (FirebaseApp.getApps(this).isEmpty()) {
+                        FirebaseApp.initializeApp(this)
+                    }
+                    FirebaseApp.getApps(this).isNotEmpty()
+                }.getOrDefault(false)
             }
 
             KothaCaptionTheme {
@@ -85,14 +91,53 @@ class MainActivity : ComponentActivity() {
                         Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
                     }
                 ) {
-                    val user = currentUser
-                    if (user == null) {
-                        AuthScreen(
-                            onAuthSuccess = {
-                                currentUser = auth.currentUser
+                    if (!firebaseReady) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = "Firebase কনফিগারেশন পাওয়া যায়নি",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = "এই APK-তে google-services.json যুক্ত নেই। GitHub Secrets-এ GOOGLE_SERVICES_JSON যোগ করে পুনরায় APK তৈরি করুন অথবা AI Studio থেকে APK ডাউনলোড করুন।",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
                             }
-                        )
+                        }
                     } else {
+                        val auth = remember { Firebase.auth }
+                        var currentUser by remember { mutableStateOf<FirebaseUser?>(auth.currentUser) }
+
+                        DisposableEffect(auth) {
+                            val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+                                currentUser = firebaseAuth.currentUser
+                            }
+                            auth.addAuthStateListener(listener)
+                            onDispose {
+                                auth.removeAuthStateListener(listener)
+                            }
+                        }
+
+                        val user = currentUser
+                        if (user == null) {
+                            AuthScreen(
+                                onAuthSuccess = {
+                                    currentUser = auth.currentUser
+                                }
+                            )
+                        } else {
                         val context = LocalContext.current
                         val scope = rememberCoroutineScope()
                         val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -145,6 +190,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                         }
+                        }
                     }
                 }
             }
@@ -154,7 +200,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        extractSharedPhotos(intent)
+        runCatching { extractSharedPhotos(intent) }
     }
 
     private fun extractSharedPhotos(intent: Intent?) {

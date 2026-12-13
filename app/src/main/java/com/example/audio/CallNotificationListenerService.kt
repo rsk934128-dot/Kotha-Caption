@@ -163,13 +163,13 @@ class CallNotificationListenerService : NotificationListenerService() {
         }
 
         val notification = NotificationCompat.Builder(this, PROMPT_CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_kotha)
             .setContentTitle("${source.displayLabel} কল শনাক্ত হয়েছে")
             .setContentText("রেকর্ড ও ক্যাপশন শুরু করতে ট্যাপ করুন")
             .setAutoCancel(true)
             .setContentIntent(recordIntent)
             .build()
-        nm.notify(PROMPT_NOTIFICATION_ID, notification)
+        runCatching { nm.notify(PROMPT_NOTIFICATION_ID, notification) }
     }
 
     private fun cancelTapToRecordPrompt() {

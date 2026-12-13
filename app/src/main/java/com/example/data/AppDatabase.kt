@@ -87,6 +87,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "kotha_caption_db"
                 )
                     .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .fallbackToDestructiveMigrationOnDowngrade(true)
                     .build()
                     .also { INSTANCE = it }
             }

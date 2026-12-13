@@ -111,7 +111,9 @@ class CallCaptionService : Service() {
                     projectionCode == Activity.RESULT_OK &&
                     projectionData != null
 
-                startAsForeground(hasProjection)
+                if (!startAsForeground(hasProjection)) {
+                    return START_NOT_STICKY
+                }
 
                 if (hasProjection && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && projectionData != null) {
                     val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -137,22 +139,27 @@ class CallCaptionService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun startAsForeground(includeMediaProjection: Boolean) {
-        val notification = buildNotification(
-            elapsedLabel = "00:00",
-            latestCaption = "${currentSource.displayLabel} কল রেকর্ড হচ্ছে…"
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val fgsType = if (includeMediaProjection) {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+    private fun startAsForeground(includeMediaProjection: Boolean): Boolean {
+        return runCatching {
+            val notification = buildNotification(
+                elapsedLabel = "00:00",
+                latestCaption = "${currentSource.displayLabel} কল রেকর্ড হচ্ছে…"
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val fgsType = if (includeMediaProjection) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                } else {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                }
+                startForeground(NOTIFICATION_ID, notification, fgsType)
             } else {
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                startForeground(NOTIFICATION_ID, notification)
             }
-            startForeground(NOTIFICATION_ID, notification, fgsType)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        }.onFailure { err ->
+            Log.e(TAG, "Unable to promote CallCaptionService to foreground: ${err.message}", err)
+            stopSelf()
+        }.isSuccess
     }
 
     @SuppressLint("MissingPermission")
@@ -577,7 +584,7 @@ class CallCaptionService : Service() {
         )
 
         return NotificationCompat.Builder(this, getString(R.string.notification_channel_id))
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_kotha)
             .setContentTitle("${currentSource.displayLabel} • Recording ($elapsedLabel)")
             .setContentText(latestCaption)
             .setStyle(NotificationCompat.BigTextStyle().bigText(latestCaption))
@@ -590,7 +597,11 @@ class CallCaptionService : Service() {
 
     private fun updateNotification(elapsedLabel: String, latestCaption: String) {
         val nm = getSystemService(NotificationManager::class.java) ?: return
-        nm.notify(NOTIFICATION_ID, buildNotification(elapsedLabel, latestCaption))
+        runCatching {
+            nm.notify(NOTIFICATION_ID, buildNotification(elapsedLabel, latestCaption))
+        }.onFailure { err ->
+            Log.w(TAG, "Notification update skipped: ${err.message}")
+        }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
