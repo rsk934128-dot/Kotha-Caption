@@ -50,6 +50,12 @@ jobs:
         with:
           gradle-version: 9.3.1
 
+      - name: Cache fallback debug keystore
+        uses: actions/cache@v4
+        with:
+          path: debug.keystore
+          key: android-debug-keystore-${{ runner.os }}-v1
+
       - name: Prepare Google Services & debug keystore
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
