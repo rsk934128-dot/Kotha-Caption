@@ -58,13 +58,15 @@ jobs:
       - name: Determine release version
         id: meta
         shell: bash
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag_name }}
         run: |
-          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
-          elif [[ -n "${{ github.event.inputs.tag_name }}" ]]; then
-            TAG="${{ github.event.inputs.tag_name }}"
+          elif [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
           else
-            TAG="v1.0.${{ github.run_number }}"
+            TAG="v1.0.${GITHUB_RUN_NUMBER}"
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
@@ -72,22 +74,29 @@ jobs:
         run: ./gradlew :app:assembleDebug --no-daemon
 
       - name: Collect APK files
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/KothaCaption-${{ steps.meta.outputs.tag }}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/KothaCaption-${RELEASE_TAG}.apk"
 
-      - name: Build signed Release APK & AAB (when Release Keystore secrets are set)
-        if: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' }}
+      - name: Build signed Release APK & AAB (if Release Keystore secrets exist)
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > "$KEYSTORE_PATH"
-          ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon
-          cp app/build/outputs/apk/release/app-release.apk "dist/KothaCaption-release-${{ steps.meta.outputs.tag }}.apk"
-          cp app/build/outputs/bundle/release/app-release.aab "dist/KothaCaption-release-${{ steps.meta.outputs.tag }}.aab"
-          rm -f "$KEYSTORE_PATH"
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+            ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk "dist/KothaCaption-release-${RELEASE_TAG}.apk"
+            cp app/build/outputs/bundle/release/app-release.aab "dist/KothaCaption-release-${RELEASE_TAG}.aab"
+            rm -f "$KEYSTORE_PATH"
+          else
+            echo "Optional release keystore secrets not configured; publishing installable Firebase-signed APK."
+          fi
 
       - name: Run unit tests (non-blocking)
         continue-on-error: true
@@ -102,16 +111,18 @@ jobs:
       - name: Publish GitHub Release with APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          INPUT_NOTES: ${{ github.event.inputs.release_notes }}
         run: |
-          TAG="${{ steps.meta.outputs.tag }}"
-          NOTES="${{ github.event.inputs.release_notes }}"
+          NOTES="$INPUT_NOTES"
           if [ -z "$NOTES" ]; then
-            NOTES="Kotha Caption Android APK (${TAG}) — WhatsApp & imo live call recording, AI captions, picture sync & live monitor."
+            NOTES="Kotha Caption Android APK (${RELEASE_TAG}) — WhatsApp & imo live call recording, AI captions, picture sync & live monitor."
           fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/* --clobber
           else
-            gh release create "$TAG" dist/* \
-              --title "Kotha Caption ${TAG}" \
+            gh release create "$RELEASE_TAG" dist/* \
+              --target "$GITHUB_SHA" \
+              --title "Kotha Caption ${RELEASE_TAG}" \
               --notes "$NOTES"
           fi
