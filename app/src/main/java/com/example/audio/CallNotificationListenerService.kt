@@ -22,20 +22,25 @@ import com.example.data.CaptureMode
 import com.example.data.UserSettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val TAG = "CallNotifyWatcher"
 private const val PROMPT_NOTIFICATION_ID = 4208
 private const val PROMPT_CHANNEL_ID = "kotha_call_detect_channel"
+private const val CALL_END_DEBOUNCE_MS = 3_500L
 
 class CallNotificationListenerService : NotificationListenerService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var activeCallKey: String? = null
+    private var activeSource: CallAppSource? = null
     private var autoStartedByWatcher = false
+    private var pendingStopJob: Job? = null
 
     override fun onListenerConnected() {
         super.onListenerConnected()
@@ -49,24 +54,35 @@ class CallNotificationListenerService : NotificationListenerService() {
         AlwaysOnGuardService.requestCallListenerRebind(applicationContext)
     }
 
+    private fun resolveCallSource(pkg: String?): CallAppSource? = when (pkg) {
+        "com.whatsapp", "com.whatsapp.w4b" -> CallAppSource.WHATSAPP
+        "com.imo.android.imoim", "com.imo.android.imoimbeta" -> CallAppSource.IMO
+        else -> null
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val pkg = sbn?.packageName ?: return
-        val source = when (pkg) {
-            "com.whatsapp", "com.whatsapp.w4b" -> CallAppSource.WHATSAPP
-            "com.imo.android.imoim", "com.imo.android.imoimbeta" -> CallAppSource.IMO
-            else -> return
-        }
+        val source = resolveCallSource(pkg) ?: return
 
         val notification = sbn.notification ?: return
         val isOngoingCall = isCallNotification(notification)
         if (!isOngoingCall) return
-        if (activeCallKey == sbn.key) return
+
+        // Cancel any pending stop caused by notification transition (e.g., Ringing -> Ongoing)
+        pendingStopJob?.cancel()
+        pendingStopJob = null
+
+        if (activeCallKey == sbn.key && CallRecordingBus.state.value.isRecording) return
 
         activeCallKey = sbn.key
+        activeSource = source
         scope.launch {
             val settings = UserSettingsRepository(applicationContext).settingsFlow.first()
             if (!settings.autoRecordCallsEnabled) return@launch
-            if (CallRecordingBus.state.value.isRecording) return@launch
+            if (CallRecordingBus.state.value.isRecording) {
+                autoStartedByWatcher = true
+                return@launch
+            }
 
             val hasMic = ContextCompat.checkSelfPermission(
                 applicationContext,
@@ -74,7 +90,11 @@ class CallNotificationListenerService : NotificationListenerService() {
             ) == PackageManager.PERMISSION_GRANTED
 
             if (!hasMic) {
-                postTapToRecordPrompt(source)
+                postTapToRecordPrompt(
+                    source = source,
+                    languageName = settings.captionLanguage.name,
+                    liveChunks = settings.liveChunkCaptionsEnabled
+                )
                 return@launch
             }
 
@@ -92,7 +112,11 @@ class CallNotificationListenerService : NotificationListenerService() {
             } catch (e: Exception) {
                 Log.w(TAG, "Background mic FGS blocked by OS; posting 1-tap notification", e)
                 autoStartedByWatcher = false
-                postTapToRecordPrompt(source)
+                postTapToRecordPrompt(
+                    source = source,
+                    languageName = settings.captionLanguage.name,
+                    liveChunks = settings.liveChunkCaptionsEnabled
+                )
             }
         }
     }
@@ -100,15 +124,38 @@ class CallNotificationListenerService : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         val key = sbn?.key ?: return
         if (key == activeCallKey) {
-            activeCallKey = null
-            cancelTapToRecordPrompt()
-            if (autoStartedByWatcher && CallRecordingBus.state.value.isRecording) {
-                autoStartedByWatcher = false
-                runCatching {
-                    val stopIntent = Intent(applicationContext, CallCaptionService::class.java).apply {
-                        action = CallCaptionService.ACTION_STOP
+            val removedSource = resolveCallSource(sbn.packageName) ?: activeSource
+            pendingStopJob?.cancel()
+            pendingStopJob = scope.launch {
+                delay(CALL_END_DEBOUNCE_MS)
+                val replacement = runCatching {
+                    activeNotifications?.firstOrNull { candidate ->
+                        val candSource = resolveCallSource(candidate.packageName)
+                        candSource != null &&
+                            (removedSource == null || candSource == removedSource) &&
+                            candidate.notification != null &&
+                            isCallNotification(candidate.notification)
                     }
-                    applicationContext.startService(stopIntent)
+                }.getOrNull()
+
+                if (replacement != null) {
+                    activeCallKey = replacement.key
+                    activeSource = resolveCallSource(replacement.packageName)
+                    Log.d(TAG, "Adopted replacement call notification key; continuing recording")
+                    return@launch
+                }
+
+                activeCallKey = null
+                activeSource = null
+                cancelTapToRecordPrompt()
+                if (autoStartedByWatcher && CallRecordingBus.state.value.isRecording) {
+                    autoStartedByWatcher = false
+                    runCatching {
+                        val stopIntent = Intent(applicationContext, CallCaptionService::class.java).apply {
+                            action = CallCaptionService.ACTION_STOP
+                        }
+                        applicationContext.startService(stopIntent)
+                    }
                 }
             }
         }
@@ -124,6 +171,7 @@ class CallNotificationListenerService : NotificationListenerService() {
         return isOngoing && (
             "ongoing" in combined ||
                 "call" in combined ||
+                "calling" in combined ||
                 "voice call" in combined ||
                 "video call" in combined ||
                 "ringing" in combined ||
@@ -131,7 +179,11 @@ class CallNotificationListenerService : NotificationListenerService() {
             )
     }
 
-    private fun postTapToRecordPrompt(source: CallAppSource) {
+    private fun postTapToRecordPrompt(
+        source: CallAppSource,
+        languageName: String,
+        liveChunks: Boolean
+    ) {
         val nm = getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -145,6 +197,8 @@ class CallNotificationListenerService : NotificationListenerService() {
             action = CallCaptionService.ACTION_START
             putExtra(CallCaptionService.EXTRA_SOURCE, source.name)
             putExtra(CallCaptionService.EXTRA_MODE, CaptureMode.MIC_SPEAKER.name)
+            putExtra(CallCaptionService.EXTRA_LANGUAGE, languageName)
+            putExtra(CallCaptionService.EXTRA_LIVE_CHUNKS, liveChunks)
         }
         val recordIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             PendingIntent.getForegroundService(
@@ -166,6 +220,9 @@ class CallNotificationListenerService : NotificationListenerService() {
             .setSmallIcon(R.drawable.ic_stat_kotha)
             .setContentTitle("${source.displayLabel} কল শনাক্ত হয়েছে")
             .setContentText("রেকর্ড ও ক্যাপশন শুরু করতে ট্যাপ করুন")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(recordIntent)
             .build()

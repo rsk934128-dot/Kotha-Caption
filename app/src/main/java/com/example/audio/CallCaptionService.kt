@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -219,13 +220,7 @@ class CallCaptionService : Service() {
                     AudioFormat.ENCODING_PCM_16BIT
                 ).coerceAtLeast(4096)
 
-                micRecord = AudioRecord(
-                    MediaRecorder.AudioSource.MIC,
-                    WavFileUtils.SAMPLE_RATE,
-                    AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                    minBufSize * 2
-                )
+                micRecord = createBestMicRecorder(minBufSize * 2)
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && mediaProjection != null) {
                     runCatching {
@@ -249,7 +244,7 @@ class CallCaptionService : Service() {
                     }
                 }
 
-                if (micRecord.state != AudioRecord.STATE_INITIALIZED) {
+                if (micRecord == null || micRecord.state != AudioRecord.STATE_INITIALIZED) {
                     throw IllegalStateException("Microphone failed to initialize.")
                 }
 
@@ -265,6 +260,9 @@ class CallCaptionService : Service() {
                     fos.write(WavFileUtils.buildWavHeader(0L))
                     val micBuf = ByteArray(minBufSize)
                     val playBuf = ByteArray(minBufSize)
+                    val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                    var consecutiveZeroMs = 0L
+                    var micBlockedWarned = false
 
                     while (isActive && isRecordingFlag.get()) {
                         val micRead = micRecord.read(micBuf, 0, micBuf.size)
@@ -286,6 +284,27 @@ class CallCaptionService : Service() {
                             val rms = WavFileUtils.computeNormalizedRms(activeBuffer, micRead)
                             CallRecordingBus.pushWaveformSample(rms)
                             if (rms > chunkMaxRms) chunkMaxRms = rms
+
+                            val frameMs = (micRead * 1000L) / WavFileUtils.BYTES_PER_SECOND
+                            if (rms < 0.0002f) {
+                                consecutiveZeroMs += frameMs
+                                if (!micBlockedWarned && consecutiveZeroMs >= 5_000L &&
+                                    audioManager?.mode == AudioManager.MODE_IN_COMMUNICATION
+                                ) {
+                                    micBlockedWarned = true
+                                    CallRecordingBus.update {
+                                        it.copy(
+                                            errorMessage = "WhatsApp/imo কল চলাকালীন Android OS মাইক্রোফোন সীমিত করেছে। কল স্পিকার অন করুন অথবা কল শুরু করার আগেই Studio থেকে রেকর্ড চালু রাখুন।"
+                                        )
+                                    }
+                                }
+                            } else {
+                                consecutiveZeroMs = 0L
+                                if (micBlockedWarned) {
+                                    micBlockedWarned = false
+                                    CallRecordingBus.update { it.copy(errorMessage = null) }
+                                }
+                            }
 
                             val now = System.currentTimeMillis()
                             if (liveSyncSettings?.autoSyncWebsiteEnabled == true &&
@@ -352,6 +371,31 @@ class CallCaptionService : Service() {
                 }
             }
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun createBestMicRecorder(bufferBytes: Int): AudioRecord? {
+        val sources = listOf(
+            MediaRecorder.AudioSource.MIC,
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            MediaRecorder.AudioSource.CAMCORDER
+        )
+        for (source in sources) {
+            val candidate = runCatching {
+                AudioRecord(
+                    source,
+                    WavFileUtils.SAMPLE_RATE,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    bufferBytes
+                )
+            }.getOrNull()
+            if (candidate != null && candidate.state == AudioRecord.STATE_INITIALIZED) {
+                return candidate
+            }
+            runCatching { candidate?.release() }
+        }
+        return null
     }
 
     private fun mixPcm16(micBytes: ByteArray, playBytes: ByteArray, byteCount: Int): ByteArray {
