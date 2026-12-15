@@ -88,15 +88,19 @@ npm start
 ### ৪. GitHub থেকে অটো APK রিলিজ (GitHub Releases)
 প্রজেক্টে `.github/workflows/release-apk.yml` যুক্ত করা আছে—ফলে কোড GitHub-এ পুশ করলেই অটো APK তৈরি হয়ে রিলিজ পেজে পাওয়া যাবে:
 
-1. **১-ক্লিকে রিলিজ তৈরি (GitHub UI থেকে):**
+1. **প্রয়োজনীয় GitHub Secrets যোগ করুন (প্রথমবার):**
+   - রিপোজিটরির **Settings → Secrets and variables → Actions → New repository secret**-এ নিচের ২টি সিক্রেট যোগ করুন:
+     - `GOOGLE_SERVICES_JSON`: `app/google-services.json` ফাইলের সম্পূর্ণ কনটেন্ট
+     - `DEBUG_KEYSTORE_BASE64`: `debug.keystore.base64` ফাইলের সম্পূর্ণ কনটেন্ট *(এটি ছাড়া Google Sign-In-এর SHA-1 মিলবে না)*
+2. **১-ক্লিকে রিলিজ তৈরি (GitHub UI থেকে):**
    - আপনার GitHub রিপোজিটরির **Actions → Release Android APK → Run workflow** বাটনে ক্লিক করুন।
    - কিছুক্ষণের মধ্যেই **Releases** সেকশনে ডাউনলোডযোগ্য `.apk` ফাইল প্রকাশ হয়ে যাবে।
-2. **Git Tag পুশ করে রিলিজ:**
+3. **Git Tag পুশ করে রিলিজ:**
    ```bash
    git tag v1.0.0
    git push origin v1.0.0
    ```
-3. *(ঐচ্ছিক) Play Store-এর জন্য নিজস্ব Release Keystore ব্যবহার করতে চাইলে GitHub Settings → Secrets-এ `RELEASE_KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD` যোগ করলে পাশাপাশি Signed Release `.apk` এবং `.aab`-ও রিলিজ হবে।*
+4. *(ঐচ্ছিক) Play Store-এর জন্য নিজস্ব Release Keystore ব্যবহার করতে চাইলে `RELEASE_KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD` যোগ করলে পাশাপাশি Signed Release `.apk` এবং `.aab`-ও রিলিজ হবে।*
 
 ---
 

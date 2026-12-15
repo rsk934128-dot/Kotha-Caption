@@ -109,7 +109,7 @@ class MainActivity : ComponentActivity() {
                                     textAlign = TextAlign.Center
                                 )
                                 Text(
-                                    text = "এই APK-তে google-services.json যুক্ত নেই। GitHub Secrets-এ GOOGLE_SERVICES_JSON যোগ করে পুনরায় APK তৈরি করুন অথবা AI Studio থেকে APK ডাউনলোড করুন।",
+                                    text = "এই APK-তে google-services.json যুক্ত নেই। GitHub Secrets-এ GOOGLE_SERVICES_JSON এবং DEBUG_KEYSTORE_BASE64 যোগ করে পুনরায় APK তৈরি করুন অথবা AI Studio থেকে APK ডাউনলোড করুন।",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center

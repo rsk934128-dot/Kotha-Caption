@@ -4,7 +4,10 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
+import java.security.MessageDigest
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -81,6 +84,26 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
 private const val AUTH_TAG = "Auth"
+private const val REGISTERED_DEBUG_SHA1 = "B0:83:18:E9:8D:39:01:B7:A7:55:23:64:B0:DE:89:F4:0E:22:1C:19"
+
+@Suppress("DEPRECATION")
+private fun getAppSigningSha1(context: Context): String {
+    return runCatching {
+        val pm = context.packageManager
+        val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            val signingInfo = info.signingInfo
+            if (signingInfo == null) emptyArray()
+            else if (signingInfo.hasMultipleSigners()) signingInfo.apkContentsSigners
+            else signingInfo.signingCertificateHistory
+        } else {
+            pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES).signatures ?: emptyArray()
+        }
+        val certBytes = signatures.firstOrNull()?.toByteArray() ?: return@runCatching ""
+        val digest = MessageDigest.getInstance("SHA-1").digest(certBytes)
+        digest.joinToString(":") { "%02X".format(it) }
+    }.getOrDefault("")
+}
 
 tailrec fun Context?.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -153,7 +176,7 @@ fun onGoogleSignInClicked(
     onAuthSuccess: () -> Unit,
     onAuthError: (String) -> Unit,
     scope: CoroutineScope,
-    onAuthCancelled: () -> Unit = {}
+    onAuthCancelled: (String?) -> Unit = {}
 ) {
     val activity = context.findActivity() ?: run {
         onAuthError("Unable to launch Google Sign-In without an Activity context")
@@ -182,12 +205,24 @@ fun onGoogleSignInClicked(
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w(AUTH_TAG, "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            val currentSha1 = getAppSigningSha1(context)
+            val reason = if (currentSha1.isNotBlank() && !currentSha1.equals(REGISTERED_DEBUG_SHA1, ignoreCase = true)) {
+                "APK সাইনিং SHA-1 ($currentSha1) Firebase-এর সাথে মিলছে না। GitHub Secrets-এ DEBUG_KEYSTORE_BASE64 যোগ করে নতুন APK বানান অথবা AI Studio থেকে APK ডাউনলোড করুন।"
+            } else {
+                "সাইন-ইন সম্পন্ন হয়নি (${e.message ?: "বাতিল করা হয়েছে"})। অনুগ্রহ করে আবার চেষ্টা করুন।"
+            }
+            onAuthCancelled(reason)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(AUTH_TAG, "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Sign in failed")
+            val currentSha1 = getAppSigningSha1(context)
+            val extraHint = if (currentSha1.isNotBlank() && !currentSha1.equals(REGISTERED_DEBUG_SHA1, ignoreCase = true)) {
+                "\n\nসম্ভাব্য কারণ: APK-টির SHA-1 ($currentSha1) মিলছে না। GitHub Secrets-এ DEBUG_KEYSTORE_BASE64 যুক্ত করুন অথবা AI Studio থেকে APK ডাউনলোড করুন।"
+            } else {
+                ""
+            }
+            onAuthError((e.localizedMessage ?: "Sign in failed") + extraHint)
         }
     }
 }
@@ -355,8 +390,9 @@ fun AuthScreen(
                             errorMessage = msg
                         },
                         scope = scope,
-                        onAuthCancelled = {
+                        onAuthCancelled = { msg ->
                             isLoading = false
+                            errorMessage = msg
                         }
                     )
                 },

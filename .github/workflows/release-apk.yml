@@ -63,17 +63,25 @@ jobs:
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Loaded app/google-services.json from GitHub Secret."
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON secret is missing. Firebase initialization will be disabled in this APK."
           fi
 
           if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-            echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 -d > debug.keystore
+            echo "Loaded debug.keystore from DEBUG_KEYSTORE_BASE64 secret."
           elif [ -s debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
+            tr -d ' \t\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
+            echo "Loaded debug.keystore from repository debug.keystore.base64."
           elif [ ! -f debug.keystore ]; then
+            echo "::warning::DEBUG_KEYSTORE_BASE64 secret is missing. Generating fallback keystore (Google Sign-In SHA-1 will not match Firebase unless registered)."
             keytool -genkeypair -v -keystore debug.keystore -storepass android -keypass android \
               -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+
+          keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1|SHA256" || true
 
       - name: Determine release version
         id: meta
