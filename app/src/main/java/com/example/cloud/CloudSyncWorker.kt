@@ -47,6 +47,7 @@ class CloudSyncWorker(
         val cloudRepo = CloudSyncRepository(applicationContext)
         val aiEngine = CaptionAiEngine()
         val settings = UserSettingsRepository(applicationContext).settingsFlow.first()
+        com.example.audio.AlwaysOnGuardService.requestCallListenerRebind(applicationContext)
 
         if (!CallRecordingBus.state.value.isProcessingFinalCaptions) {
             localRepo.recoverStuckProcessingRecordings()

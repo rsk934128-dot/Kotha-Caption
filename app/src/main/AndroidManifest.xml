@@ -17,6 +17,7 @@
         <package android:name="com.whatsapp.w4b" />
         <package android:name="com.imo.android.imoim" />
         <package android:name="com.imo.android.imoimbeta" />
+        <package android:name="com.imo.android.imoimhd" />
     </queries>
 
     <application

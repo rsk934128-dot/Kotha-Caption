@@ -1,6 +1,8 @@
 package com.example.ui.components
 
+import android.util.Base64
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -40,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +63,9 @@ import com.example.ui.theme.ImoBlue
 import com.example.ui.theme.LivePulseRed
 import com.example.ui.theme.WarmAmber
 import com.example.ui.theme.WhatsAppGreen
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 @Composable
 fun AudioWaveformCanvas(
@@ -112,6 +118,124 @@ fun AudioWaveformCanvas(
             }
         }
     }
+}
+
+@Composable
+fun LiveMonitorWaveformCanvas(
+    pcmBase64: String,
+    isActive: Boolean,
+    source: CallAppSource,
+    modifier: Modifier = Modifier
+) {
+    val barCount = 32
+    val envelopeBars = remember(pcmBase64) {
+        extractNormalizedPcmBars(pcmBase64, barCount)
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "live_monitor_waveform")
+    val phase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1150, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "wave_phase"
+    )
+    val glowPulse by infiniteTransition.animateFloat(
+        initialValue = 0.72f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "wave_glow"
+    )
+
+    val sourceAccent = when (source) {
+        CallAppSource.WHATSAPP -> WhatsAppGreen
+        CallAppSource.IMO -> ImoBlue
+        else -> MaterialTheme.colorScheme.primary
+    }
+    val baselineColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+
+    Canvas(modifier = modifier) {
+        val totalWidth = size.width
+        val totalHeight = size.height
+        val centerY = totalHeight / 2f
+
+        drawLine(
+            color = baselineColor,
+            start = Offset(0f, centerY),
+            end = Offset(totalWidth, centerY),
+            strokeWidth = 1.5f
+        )
+
+        val slotWidth = totalWidth / barCount
+        val barWidth = (slotWidth * 0.56f).coerceAtLeast(3f)
+        val brush = Brush.verticalGradient(
+            colors = listOf(
+                LivePulseRed.copy(alpha = glowPulse),
+                sourceAccent,
+                LivePulseRed.copy(alpha = glowPulse)
+            )
+        )
+
+        for (index in 0 until barCount) {
+            val baseEnv = envelopeBars[index]
+            val animatedFactor = if (isActive) {
+                val wave = 0.5f + 0.5f * sin(phase + index * 0.45f)
+                (baseEnv * (0.48f + 0.52f * wave)).coerceIn(0.14f, 1f)
+            } else {
+                0.12f
+            }
+            val barHeight = (totalHeight * 0.88f * animatedFactor).coerceAtLeast(6f)
+            val x = index * slotWidth + (slotWidth - barWidth) / 2f
+            val y = centerY - barHeight / 2f
+
+            drawRoundRect(
+                brush = brush,
+                topLeft = Offset(x, y),
+                size = Size(barWidth, barHeight),
+                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
+            )
+        }
+    }
+}
+
+private fun extractNormalizedPcmBars(pcmBase64: String, barCount: Int): List<Float> {
+    if (pcmBase64.isBlank()) {
+        return List(barCount) { idx ->
+            0.28f + 0.34f * (0.5f + 0.5f * sin(idx * 0.65f))
+        }
+    }
+    val bytes = runCatching { Base64.decode(pcmBase64, Base64.DEFAULT) }.getOrNull()
+        ?: return List(barCount) { 0.35f }
+    val sampleCount = bytes.size / 2
+    if (sampleCount < barCount) {
+        return List(barCount) { idx ->
+            0.28f + 0.34f * (0.5f + 0.5f * sin(idx * 0.65f))
+        }
+    }
+
+    val samplesPerBucket = (sampleCount / barCount).coerceAtLeast(1)
+    val bars = MutableList(barCount) { 0.2f }
+    for (bucket in 0 until barCount) {
+        val startSample = bucket * samplesPerBucket
+        val endSample = minOf(sampleCount, startSample + samplesPerBucket)
+        var sumSquares = 0.0
+        var count = 0
+        for (s in startSample until endSample) {
+            val byteIdx = s * 2
+            val sample = ((bytes[byteIdx + 1].toInt() shl 8) or (bytes[byteIdx].toInt() and 0xFF)).toShort()
+            val norm = sample / 32768.0
+            sumSquares += norm * norm
+            count++
+        }
+        val rms = if (count > 0) sqrt(sumSquares / count).toFloat() else 0f
+        bars[bucket] = (0.22f + (rms * 4.5f)).coerceIn(0.22f, 1f)
+    }
+    return bars
 }
 
 @Composable

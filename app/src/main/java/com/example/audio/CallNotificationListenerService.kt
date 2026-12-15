@@ -46,6 +46,7 @@ class CallNotificationListenerService : NotificationListenerService() {
         super.onListenerConnected()
         Log.d(TAG, "NotificationListener connected — 24/7 WhatsApp & imo call detection active")
         com.example.cloud.CloudSyncWorker.enqueueWhenOnline(applicationContext)
+        scanActiveCalls()
     }
 
     override fun onListenerDisconnected() {
@@ -56,8 +57,21 @@ class CallNotificationListenerService : NotificationListenerService() {
 
     private fun resolveCallSource(pkg: String?): CallAppSource? = when (pkg) {
         "com.whatsapp", "com.whatsapp.w4b" -> CallAppSource.WHATSAPP
-        "com.imo.android.imoim", "com.imo.android.imoimbeta" -> CallAppSource.IMO
+        "com.imo.android.imoim", "com.imo.android.imoimbeta", "com.imo.android.imoimhd" -> CallAppSource.IMO
         else -> null
+    }
+
+    private fun scanActiveCalls() {
+        val ongoingCall = runCatching {
+            activeNotifications?.firstOrNull { candidate ->
+                resolveCallSource(candidate.packageName) != null &&
+                    candidate.notification != null &&
+                    isCallNotification(candidate.notification)
+            }
+        }.getOrNull()
+        if (ongoingCall != null) {
+            onNotificationPosted(ongoingCall)
+        }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -164,18 +178,28 @@ class CallNotificationListenerService : NotificationListenerService() {
     private fun isCallNotification(notification: Notification): Boolean {
         if (notification.category == Notification.CATEGORY_CALL) return true
         val extras = notification.extras
+        val template = extras?.getString(Notification.EXTRA_TEMPLATE).orEmpty()
+        if ("CallStyle" in template) return true
+
         val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().lowercase()
         val text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty().lowercase()
-        val combined = "$title $text"
+        val subText = extras?.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty().lowercase()
+        val ticker = notification.tickerText?.toString().orEmpty().lowercase()
+        val combined = "$title $text $subText $ticker"
         val isOngoing = (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0
         return isOngoing && (
             "ongoing" in combined ||
                 "call" in combined ||
                 "calling" in combined ||
-                "voice call" in combined ||
-                "video call" in combined ||
+                "in call" in combined ||
+                "return to call" in combined ||
+                "voice" in combined ||
+                "video" in combined ||
                 "ringing" in combined ||
-                "কল" in combined
+                "কল" in combined ||
+                "ভয়েস" in combined ||
+                "ভিডিও" in combined ||
+                "কথা" in combined
             )
     }
 

@@ -155,6 +155,16 @@
       color: #fda4af;
     }
 
+    .live-waveform {
+      width: 100%;
+      height: 64px;
+      margin-top: 12px;
+      border-radius: 12px;
+      background: rgba(11, 18, 32, 0.82);
+      border: 1px solid rgba(239, 68, 68, 0.28);
+      display: block;
+    }
+
     .tabs {
       display: flex;
       gap: 10px;
@@ -285,6 +295,7 @@
           </div>
           <div id="liveTimer" class="timer hidden">00:00</div>
         </div>
+        <canvas id="liveWaveformCanvas" class="live-waveform hidden" aria-label="Live call audio waveform visualizer"></canvas>
         <p id="liveCaptionText" class="status-note" style="margin-top:12px; color:var(--text);">
           WhatsApp বা imo-তে কল শুরু হলেই এখানে সরাসরি সময়, লাইভ ক্যাপশন ও শোনার বাটন চালু হবে।
         </p>
@@ -367,6 +378,7 @@
     const liveCaptionText = $("liveCaptionText");
     const liveActions = $("liveActions");
     const liveListenBtn = $("liveListenBtn");
+    const liveWaveformCanvas = $("liveWaveformCanvas");
 
     const recordingsSection = $("recordingsSection");
     const photosSection = $("photosSection");
@@ -376,8 +388,9 @@
     let unsubPhotos = null;
     let unsubLive = null;
 
-    // Live Web Audio PCM16 streamer
+    // Live Web Audio PCM16 streamer + visualizer
     let audioCtx = null;
+    let analyserNode = null;
     let nextPlayTime = 0;
     let isListeningLive = false;
     let lastPlayedSession = "";
@@ -385,6 +398,122 @@
     let liveElapsedMs = 0;
     let liveActive = false;
     let liveTimerInterval = null;
+    let liveAppSource = "WHATSAPP";
+    let liveWaveBars = new Array(36).fill(0.28);
+    let liveWaveRaf = null;
+
+    function extractPcmEnvelope(b64, barCount = 36) {
+      if (!b64) {
+        return Array.from({ length: barCount }, (_, i) => 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(i * 0.6)));
+      }
+      try {
+        const bytes = base64ToUint8Array(b64);
+        const sampleCount = Math.floor(bytes.length / 2);
+        if (sampleCount < barCount) {
+          return Array.from({ length: barCount }, (_, i) => 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(i * 0.6)));
+        }
+        const view = new DataView(bytes.buffer);
+        const perBucket = Math.max(1, Math.floor(sampleCount / barCount));
+        const out = [];
+        for (let b = 0; b < barCount; b++) {
+          const start = b * perBucket;
+          const end = Math.min(sampleCount, start + perBucket);
+          let sum = 0;
+          let n = 0;
+          for (let s = start; s < end; s++) {
+            const norm = view.getInt16(s * 2, true) / 32768.0;
+            sum += norm * norm;
+            n++;
+          }
+          const rms = n > 0 ? Math.sqrt(sum / n) : 0;
+          out.push(Math.min(1, Math.max(0.2, 0.2 + rms * 4.5)));
+        }
+        return out;
+      } catch {
+        return Array.from({ length: barCount }, () => 0.35);
+      }
+    }
+
+    function drawLiveWaveform(nowMs) {
+      if (!liveActive) {
+        liveWaveRaf = null;
+        return;
+      }
+      const dpr = window.devicePixelRatio || 1;
+      const rect = liveWaveformCanvas.getBoundingClientRect();
+      const width = Math.max(240, Math.floor(rect.width * dpr));
+      const height = Math.max(48, Math.floor(rect.height * dpr));
+      if (liveWaveformCanvas.width !== width || liveWaveformCanvas.height !== height) {
+        liveWaveformCanvas.width = width;
+        liveWaveformCanvas.height = height;
+      }
+
+      const ctx = liveWaveformCanvas.getContext("2d");
+      ctx.clearRect(0, 0, width, height);
+
+      const centerY = height / 2;
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = Math.max(1, dpr);
+      ctx.beginPath();
+      ctx.moveTo(0, centerY);
+      ctx.lineTo(width, centerY);
+      ctx.stroke();
+
+      let freqData = null;
+      if (isListeningLive && analyserNode) {
+        freqData = new Uint8Array(analyserNode.frequencyBinCount);
+        analyserNode.getByteFrequencyData(freqData);
+      }
+
+      const count = liveWaveBars.length;
+      const slotW = width / count;
+      const barW = Math.max(3 * dpr, slotW * 0.56);
+      const accentColor = liveAppSource === "IMO" ? "#3b82f6" : "#22c55e";
+      const grad = ctx.createLinearGradient(0, 0, 0, height);
+      grad.addColorStop(0, "#ef4444");
+      grad.addColorStop(0.5, accentColor);
+      grad.addColorStop(1, "#ef4444");
+      ctx.fillStyle = grad;
+
+      const phase = nowMs * 0.0055;
+      for (let i = 0; i < count; i++) {
+        const wave = 0.5 + 0.5 * Math.sin(phase + i * 0.45);
+        let amp = liveWaveBars[i] * (0.48 + 0.52 * wave);
+        if (freqData && freqData.length > 0) {
+          const bin = Math.min(freqData.length - 1, Math.floor((i / count) * freqData.length));
+          const liveLevel = freqData[bin] / 255;
+          amp = Math.max(amp * 0.65, liveLevel);
+        }
+        amp = Math.min(1, Math.max(0.14, amp));
+        const barH = Math.max(6 * dpr, height * 0.86 * amp);
+        const x = i * slotW + (slotW - barW) / 2;
+        const y = centerY - barH / 2;
+        const radius = barW / 2;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === "function") {
+          ctx.roundRect(x, y, barW, barH, radius);
+        } else {
+          ctx.rect(x, y, barW, barH);
+        }
+        ctx.fill();
+      }
+      liveWaveRaf = requestAnimationFrame(drawLiveWaveform);
+    }
+
+    function ensureLiveWaveformRunning() {
+      liveWaveformCanvas.classList.remove("hidden");
+      if (!liveWaveRaf) {
+        liveWaveRaf = requestAnimationFrame(drawLiveWaveform);
+      }
+    }
+
+    function stopLiveWaveform() {
+      if (liveWaveRaf) {
+        cancelAnimationFrame(liveWaveRaf);
+        liveWaveRaf = null;
+      }
+      liveWaveformCanvas.classList.add("hidden");
+    }
 
     function formatMs(ms) {
       const totalSec = Math.max(0, Math.floor((ms || 0) / 1000));
@@ -414,13 +543,20 @@
       return bytes;
     }
 
-    function enqueueLivePcm(b64, sampleRate = 8000) {
-      if (!b64 || !isListeningLive) return;
+    function ensureAudioCtx(sampleRate = 8000) {
       if (!audioCtx) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate });
+        analyserNode = audioCtx.createAnalyser();
+        analyserNode.fftSize = 128;
+        analyserNode.connect(audioCtx.destination);
         nextPlayTime = audioCtx.currentTime + 0.05;
       }
       if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    function enqueueLivePcm(b64, sampleRate = 8000) {
+      if (!b64 || !isListeningLive) return;
+      ensureAudioCtx(sampleRate);
 
       const bytes = base64ToUint8Array(b64);
       const samples = Math.floor(bytes.length / 2);
@@ -435,7 +571,7 @@
 
       const source = audioCtx.createBufferSource();
       source.buffer = buffer;
-      source.connect(audioCtx.destination);
+      source.connect(analyserNode || audioCtx.destination);
       const startAt = Math.max(audioCtx.currentTime + 0.02, nextPlayTime);
       source.start(startAt);
       nextPlayTime = startAt + buffer.duration;
@@ -444,8 +580,7 @@
     liveListenBtn.addEventListener("click", () => {
       isListeningLive = !isListeningLive;
       if (isListeningLive) {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 8000 });
-        if (audioCtx.state === "suspended") audioCtx.resume();
+        ensureAudioCtx(8000);
         nextPlayTime = audioCtx.currentTime + 0.05;
         liveListenBtn.textContent = "লাইভ শোনা বন্ধ করুন";
         liveListenBtn.className = "btn-live";
@@ -652,6 +787,9 @@
         liveCard.classList.toggle("active", liveActive);
 
         if (liveActive && d) {
+          liveAppSource = d.appSource || "WHATSAPP";
+          liveWaveBars = extractPcmEnvelope(d.latestPcmBase64, 36);
+          ensureLiveWaveformRunning();
           livePill.className = "pill pill-live";
           livePill.innerHTML = `<span class="dot"></span>LIVE NOW`;
           liveSourceBadge.className = `pill ${sourcePillClass(d.appSource)}`;
@@ -671,6 +809,7 @@
             enqueueLivePcm(d.latestPcmBase64, Number(d.sampleRate || 8000));
           }
         } else {
+          stopLiveWaveform();
           clearInterval(liveTimerInterval);
           livePill.className = "pill pill-idle";
           livePill.textContent = "LIVE MONITOR";

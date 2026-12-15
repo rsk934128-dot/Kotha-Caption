@@ -74,10 +74,18 @@ class AlwaysOnGuardService : Service() {
 
     override fun onTimeout(startId: Int, fgsType: Int) {
         // Android 15+ dataSync 6h window reached: gracefully yield without crashing;
-        // NotificationListenerService + WorkManager remain active and restart guard on next activity.
+        // NotificationListenerService + WorkManager remain active and keep call detection alive.
         Log.w(TAG, "dataSync FGS timeout reached; yielding to NotificationListener + WorkManager")
+        requestCallListenerRebind(this)
+        CloudSyncWorker.ensurePeriodicSync(this)
         stopForegroundCompat()
         stopSelf()
+    }
+
+    override fun onDestroy() {
+        requestCallListenerRebind(this)
+        CloudSyncWorker.ensurePeriodicSync(this)
+        super.onDestroy()
     }
 
     private fun stopForegroundCompat() {

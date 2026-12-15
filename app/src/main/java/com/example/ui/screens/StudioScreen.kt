@@ -251,7 +251,10 @@ fun StudioScreen(
             )
 
             // 24/7 Always-Active Guard Readiness Banner
-            val guardFullyReady = settings.alwaysActiveGuardEnabled && listenerEnabled && batteryIgnored
+            val guardFullyReady = settings.alwaysActiveGuardEnabled &&
+                listenerEnabled &&
+                batteryIgnored &&
+                hasMicPermission
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = if (guardFullyReady) {
@@ -293,6 +296,7 @@ fun StudioScreen(
                         Text(
                             text = when {
                                 guardFullyReady -> "অ্যাপ বন্ধ থাকলেও WhatsApp ও imo কল অটো রেকর্ড ও সিঙ্ক হবে"
+                                !hasMicPermission -> "নিচে থেকে মাইক্রোফোন অনুমতি দিলে কথা বলা শুরু হলেই রেকর্ড হবে"
                                 !listenerEnabled -> "Settings থেকে Notification Access চালু করলে কল অটো-রেকর্ড হবে"
                                 !batteryIgnored -> "Settings থেকে Battery Unrestricted করলে ব্যাকগ্রাউন্ডে বন্ধ হবে না"
                                 else -> "Settings থেকে 24/7 Always-Active গার্ড চালু করুন"

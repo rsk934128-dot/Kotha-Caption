@@ -93,6 +93,7 @@ import com.example.data.CallAppSource
 import com.example.data.RecordingRepository
 import com.example.data.UserSettings
 import com.example.ui.components.AppSourceBadge
+import com.example.ui.components.LiveMonitorWaveformCanvas
 import com.example.ui.theme.LivePulseRed
 import com.example.ui.theme.WarmAmber
 import com.example.viewmodel.CloudUiState
@@ -490,6 +491,27 @@ private fun LiveCallMonitorCard(
             }
 
             if (isActive && liveSession != null) {
+                val source = enumValues<CallAppSource>().firstOrNull { it.name == liveSession.appSource }
+                    ?: CallAppSource.WHATSAPP
+
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                    border = BorderStroke(1.dp, LivePulseRed.copy(alpha = 0.28f)),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    LiveMonitorWaveformCanvas(
+                        pcmBase64 = liveSession.latestPcmBase64,
+                        isActive = true,
+                        source = source,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .testTag("live_monitor_waveform_canvas")
+                    )
+                }
+
                 Text(
                     text = liveSession.latestCaption.ifBlank {
                         "সরাসরি কল অডিও স্ট্রিম হচ্ছে… শুনতে নিচের বাটনে চাপুন"
