@@ -591,7 +591,11 @@
       try {
         await signInWithPopup(auth, provider);
       } catch (e) {
-        authError.textContent = e.message || "Google সাইন-ইন সম্পন্ন হয়নি।";
+        if (e && e.code === "auth/unauthorized-domain") {
+          authError.textContent = `এই ডোমেইন (${location.hostname}) Firebase Auth-এ অনুমোদিত নয়। Firebase Console → Authentication → Settings → Authorized domains-এ "${location.hostname}" যোগ করুন।`;
+        } else {
+          authError.textContent = e.message || "Google সাইন-ইন সম্পন্ন হয়নি।";
+        }
       }
     }
     signInBtn.addEventListener("click", doSignIn);
@@ -753,7 +757,10 @@
     });
 
     // Optional detection when served via hosting/server.mjs webhook host
-    fetch("/api/webhook-feed").then((r) => r.ok ? r.json() : null).then((data) => {
+    fetch("/api/webhook-feed").then((r) => {
+      const ct = r.headers.get("content-type") || "";
+      return r.ok && ct.includes("application/json") ? r.json() : null;
+    }).then((data) => {
       if (!data || !Array.isArray(data.items)) return;
       $("tabWebhook").classList.remove("hidden");
       $("webhookCount").textContent = String(data.items.length);
